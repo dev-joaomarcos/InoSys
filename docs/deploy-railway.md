@@ -1,30 +1,84 @@
 # Deploy no Railway
 
-Estado em 16/11/2026: o repositório está preparado. O que resta é feito no painel do Railway, com a conta do grupo. O deploy real ainda não foi executado; a preparação foi verificada localmente (testes, `check --deploy`, `collectstatic` e os comandos em banco limpo).
+Estado em 25/11/2026: o sistema está publicado no Railway.
+
+> **Os comandos de build, pré-deploy e start ficam no painel do Railway, não no repositório.** O projeto tinha um `railway.json` com esses comandos, mas o Railway descontinuou esse formato e serviços novos não o leem. No primeiro deploy o pré-deploy não rodou por isso, e as migrações foram aplicadas à mão pelo console. O arquivo foi removido. O formato que substitui o `railway.json` (Infrastructure as Code) fica para depois da demo; ver [pendências](pendencias.md).
 
 ## O que o repositório já traz
 
 | Item | Onde |
 | --- | --- |
 | Versão do Python | `.python-version` (3.14). Sem ele o builder usaria a versão padrão dele, mais antiga |
-| Comandos de build, pré-deploy e start | `railway.json` |
+| Comandos de build, pré-deploy e start | Painel do serviço (Settings). Não estão no repositório |
 | Configuração por variáveis de ambiente | `inosys/settings.py` com django-environ |
 | PostgreSQL por `DATABASE_URL` | `settings.py`; driver psycopg 3 |
 | Servidor de aplicação | gunicorn |
 | Arquivos estáticos | WhiteNoise; `STATIC_ROOT = staticfiles/`; storage com manifesto e compressão |
 | HTTPS atrás de proxy | `SECURE_PROXY_SSL_HEADER`; redirecionamento, cookies seguros e HSTS quando `DEBUG=False` |
-| Administrador inicial | comando `criar_admin`, chamado no pré-deploy |
+| Preparação do banco a cada deploy | comando `preparar_deploy`: `migrate`, `clearsessions` e `criar_admin` |
+| Administrador inicial | comando `criar_admin`, chamado pelo `preparar_deploy` |
 | Dados de demonstração | comando `popular_demo`, rodado à mão |
 
-### O que acontece em cada deploy (`railway.json`)
+### Comandos no painel
 
-| Etapa | Comando |
+No painel do Railway, abra o serviço do Django e preencha em **Settings**:
+
+| Campo | Valor |
 | --- | --- |
-| Build | instala o `requirements.txt` e roda `python manage.py collectstatic --noinput` |
-| Pré-deploy | `python manage.py migrate --noinput && python manage.py clearsessions && python manage.py criar_admin` |
-| Start | `gunicorn inosys.wsgi:application --bind 0.0.0.0:$PORT` |
+| Build Command | `python manage.py collectstatic --noinput` |
+| Pre-Deploy Command | `python manage.py preparar_deploy` |
+| Start Command | `gunicorn inosys.wsgi:application --bind 0.0.0.0:$PORT` |
 
-Se o pré-deploy falhar, a versão nova não entra no ar e a anterior continua respondendo. O `clearsessions` apaga do banco as sessões já vencidas. Um deploy não desloga quem está usando o sistema.
+Cada campo tem **um comando só**, sem `&&`. É por isso que existe o `preparar_deploy`: ele roda as três etapas de preparação do banco em sequência, dentro do próprio Django.
+
+Esses valores existem só no painel. Se alguém criar outro serviço ou outro projeto no Railway, precisa preenchê-los de novo a partir desta tabela.
+
+### O que acontece em cada deploy
+
+| Etapa | O que faz |
+| --- | --- |
+| Build | Instala o `requirements.txt` e roda o `collectstatic` |
+| Pré-deploy (`preparar_deploy`) | 1. `migrate`: aplica as migrações pendentes. 2. `clearsessions`: apaga as sessões vencidas. 3. `criar_admin`: cria o administrador inicial, se ainda não existir |
+| Start | Sobe o gunicorn |
+
+Cada etapa do `preparar_deploy` só faz o que falta, então ele pode rodar em todo deploy. Se uma etapa falhar, o comando termina com erro e, segundo a documentação do Railway, a versão nova não segue para o ar. Um deploy não desloga quem está usando o sistema.
+
+No log do deploy, o pré-deploy aparece assim quando deu certo:
+
+```text
+preparar_deploy: Migrações (migrate)
+preparar_deploy: Sessões vencidas (clearsessions)
+preparar_deploy: Administrador inicial (criar_admin)
+preparar_deploy: concluído.
+```
+
+Se essas linhas não aparecerem, o pré-deploy não rodou. Confira o campo no painel e use o console (abaixo) para rodar `python manage.py preparar_deploy` à mão.
+
+## Console do servidor
+
+Para rodar comandos do Django em produção (dados da demo, trocar senha, conferir migrações):
+
+1. No painel, abra o serviço do Django e a aba **Console**. Se ela não aparecer, ative o recurso "In-browser shell" em https://railway.com/account/feature-flags. Alternativa pelo terminal da sua máquina: instalar o CLI (`npm i -g @railway/cli`), depois `railway login`, `railway link` e `railway ssh`.
+2. O terminal do console não encontra o Python sozinho. Rode estas duas linhas toda vez que abrir o console:
+
+   ```bash
+   export PATH=/app/.venv/bin:/mise/shims:$PATH
+   cd /app
+   ```
+
+3. Depois disso, os comandos funcionam normalmente:
+
+| Para | Comando |
+| --- | --- |
+| Conferir a configuração de produção | `python manage.py check --deploy` |
+| Ver quais migrações foram aplicadas (`[X]`) | `python manage.py showmigrations` |
+| Preparar o banco à mão | `python manage.py preparar_deploy` |
+| Carregar os dados da demo | `python manage.py popular_demo --senha "..."` |
+| Trocar a senha de um usuário | `python manage.py changepassword <usuario>` |
+
+O `check --deploy` mostra dois avisos esperados, `W005` e `W021`, sobre opções extras do HSTS. Eles não se aplicam a um endereço `*.up.railway.app`.
+
+Não use `railway run`: ele roda o comando **na sua máquina** com as variáveis do Railway, e o endereço interno do banco não é acessível de fora.
 
 ## Arquivos estáticos
 
@@ -60,10 +114,11 @@ Os mockups em `docs/arquivo/mockups-front/` não participam do deploy.
    Para gerar a chave: `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`.
 
 4. **Gerar o domínio público** do serviço (Settings → Networking) e conferir `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` com ele.
-5. **Fazer o deploy** e acompanhar os logs de build e de pré-deploy.
-6. **Entrar com o Administrador** e trocar a senha.
-7. **Carregar os dados de demonstração** (seção abaixo).
-8. **Conferir** com a lista de verificação.
+5. **Preencher os comandos no painel** (seção "Comandos no painel").
+6. **Fazer o deploy** e conferir no log as linhas do `preparar_deploy`.
+7. **Entrar com o Administrador** e trocar a senha.
+8. **Carregar os dados de demonstração** (seção abaixo).
+9. **Conferir** com a lista de verificação.
 
 Depois do primeiro acesso, `ADMIN_SENHA` pode ser removida das variáveis. O `criar_admin` não recria nem altera um usuário que já existe.
 
@@ -72,6 +127,7 @@ Depois do primeiro acesso, `ADMIN_SENHA` pode ser removida das variáveis. O `cr
 - Lê `ADMIN_USUARIO` e `ADMIN_SENHA` do ambiente.
 - Cria o usuário com perfil Administrador e senha temporária, só se ele ainda não existir.
 - Sem as variáveis, ou com o usuário já criado, não faz nada e termina com sucesso. Por isso pode ficar no pré-deploy para sempre.
+- Um administrador criado por `createsuperuser` não vem marcado com senha temporária, então a troca no primeiro acesso não é exigida.
 
 ## Dados de demonstração: `popular_demo`
 
@@ -85,8 +141,8 @@ Duas formas de rodar em produção:
 
 | Forma | Como |
 | --- | --- |
-| Shell no serviço (recomendado) | Com o CLI do Railway ligado ao projeto, abrir um shell no serviço (`railway ssh`) e rodar `python manage.py popular_demo --senha "..."` |
-| Pelo pré-deploy, uma vez | Definir `DEMO_SENHA` e acrescentar `&& python manage.py popular_demo --se-vazio` ao pré-deploy no `railway.json`. Depois do deploy, desfazer a alteração e apagar a variável |
+| Console do servidor (recomendado) | Ver "Console do servidor" acima |
+| Variável `DEMO_SENHA` + console | Definir `DEMO_SENHA` no Railway e rodar `python manage.py popular_demo --se-vazio` no console. Depois, apagar a variável |
 
 Rode o comando no dia da demo ou na véspera: como as datas são relativas, dados carregados há semanas saem da janela de 30 dias da visão geral.
 
@@ -111,7 +167,9 @@ Para recomeçar do zero é preciso recriar o banco no Railway. O sistema não ap
 | Erro 400 "Bad Request" | Domínio fora de `ALLOWED_HOSTS` |
 | Erro 403 ao salvar qualquer formulário | `CSRF_TRUSTED_ORIGINS` sem o domínio, ou sem `https://` |
 | Redirecionamento infinito | Proxy não está enviando `X-Forwarded-Proto` |
-| Ninguém consegue entrar | `ADMIN_USUARIO`/`ADMIN_SENHA` não definidos; ver o log do pré-deploy |
+| Ninguém consegue entrar | O pré-deploy não rodou ou faltam `ADMIN_USUARIO`/`ADMIN_SENHA`. Ver o log; no console, `python manage.py preparar_deploy` |
+| Erro 500 com "no such table" ou "relation does not exist" | Migrações não aplicadas. No console, `python manage.py preparar_deploy` |
+| `python: command not found` no console | Falta o `export PATH=...` da seção "Console do servidor" |
 | Telas sem estilo, mas funcionando | CDN bloqueado na rede de quem acessa (Bootstrap, HTMX e fontes vêm de CDN) |
 | Healthcheck falha e o deploy não sobe | Ver abaixo |
 
@@ -122,7 +180,7 @@ Não está configurado, de propósito. Com o `settings.py` atual ele falharia po
 - a requisição chega com o host `healthcheck.railway.app`, que precisaria estar em `ALLOWED_HOSTS`;
 - ela chega em HTTP, e `SECURE_SSL_REDIRECT` responde com redirecionamento em vez de 200.
 
-Para ativar no futuro: criar uma rota simples (por exemplo `/saude/`), incluí-la em `SECURE_REDIRECT_EXEMPT`, liberar o host e acrescentar `healthcheckPath` ao `railway.json`.
+Para ativar no futuro: criar uma rota simples (por exemplo `/saude/`), incluí-la em `SECURE_REDIRECT_EXEMPT`, liberar o host e configurar o caminho do healthcheck no painel do serviço.
 
 ## Backup (RNF10)
 

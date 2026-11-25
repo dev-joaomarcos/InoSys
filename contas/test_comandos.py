@@ -46,3 +46,29 @@ class CriarAdminTests(TestCase):
             os.environ.pop("ADMIN_SENHA", None)
             self.assertIn("nada a fazer", rodar())
         self.assertEqual(Usuario.objects.count(), 0)
+
+
+class PrepararDeployTests(TestCase):
+    """O pré-deploy é um comando só: migrate, clearsessions e criar_admin, nessa ordem."""
+
+    def test_roda_as_tres_etapas_em_ordem(self):
+        with mock.patch("contas.management.commands.preparar_deploy.call_command") as chamar:
+            call_command("preparar_deploy", stdout=StringIO())
+        self.assertEqual([c.args[0] for c in chamar.call_args_list], ["migrate", "clearsessions", "criar_admin"])
+        self.assertFalse(chamar.call_args_list[0].kwargs["interactive"])
+
+    def test_etapa_com_erro_interrompe_e_propaga(self):
+        def falhar(nome, **kwargs):
+            if nome == "clearsessions":
+                raise RuntimeError("banco indisponível")
+        with mock.patch("contas.management.commands.preparar_deploy.call_command", side_effect=falhar) as chamar:
+            with self.assertRaises(RuntimeError):
+                call_command("preparar_deploy", stdout=StringIO())
+        self.assertNotIn("criar_admin", [c.args[0] for c in chamar.call_args_list])
+
+    @mock.patch.dict(os.environ, AMBIENTE)
+    def test_de_ponta_a_ponta_cria_o_administrador(self):
+        saida = StringIO()
+        call_command("preparar_deploy", stdout=saida)
+        self.assertTrue(Usuario.objects.filter(username="chefe", perfil=PerfilUsuario.ADMIN).exists())
+        self.assertIn("concluído", saida.getvalue())

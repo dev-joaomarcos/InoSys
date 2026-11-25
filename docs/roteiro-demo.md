@@ -105,7 +105,7 @@ Números de referência antes de qualquer alteração: 3 materiais em falta, 5 e
 | O log mostra o que foi alterado? | Hoje mostra quem, o tipo de ação e quando. Detalhar o registro alterado é uma melhoria já mapeada. |
 | Funciona no celular? | Sim. O menu vira um painel deslizante e as tabelas rolam na horizontal. (Mostre com F12, se der tempo.) |
 | E se alguém esquecer o sistema aberto? | A sessão expira após 60 minutos sem uso e ao fechar o navegador. O prazo é conferido no servidor. |
-| Como é testado? | Há 106 testes automatizados cobrindo regras de estoque, cálculo de frete, permissões e relatórios. |
+| Como é testado? | Há 109 testes automatizados cobrindo regras de estoque, cálculo de frete, permissões e relatórios. |
 | Onde está hospedado? | No Railway, com banco PostgreSQL. |
 
 ## Se algo der errado

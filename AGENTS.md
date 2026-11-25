@@ -26,6 +26,7 @@ python manage.py test                 # obrigatório antes de concluir uma taref
 python manage.py test <app>
 python manage.py makemigrations && python manage.py migrate
 python manage.py check --deploy
+python manage.py preparar_deploy      # pré-deploy: migrate, clearsessions e criar_admin
 python manage.py criar_admin          # admin inicial a partir de ADMIN_USUARIO / ADMIN_SENHA
 python manage.py popular_demo --senha <senha>   # dados de demonstração, só em banco vazio
 ```
