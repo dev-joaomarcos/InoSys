@@ -116,4 +116,4 @@ Números de referência antes de qualquer alteração: 3 materiais em falta, 5 e
 | O sistema voltou para a tela de login | Sessão expirada por 60 minutos sem uso. Entrar de novo; a tela anterior reabre. |
 | Erro ao salvar (403) | Página aberta há muito tempo. Recarregar e tentar de novo. |
 | Site fora do ar | Ter prints das telas principais como reserva, ou rodar local: `migrate`, `criar_admin`, `popular_demo`, `runserver`. |
-| Dados bagunçados por ensaio anterior | O `popular_demo` só roda em banco vazio. É preciso recriar o banco no Railway e fazer novo deploy. Faça os ensaios em ambiente local. |
+| Dados bagunçados por ensaio anterior | O `popular_demo` só roda em banco vazio. No console do servidor, rodar `flush`, `criar_admin` e `popular_demo`, nessa ordem; os detalhes e o cuidado com a senha do administrador estão em "Recomeçar os dados da demo", no [deploy-railway.md](deploy-railway.md). Prefira ensaiar em ambiente local. |
