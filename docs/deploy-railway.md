@@ -58,7 +58,7 @@ Se essas linhas não aparecerem, o pré-deploy não rodou. Confira o campo no pa
 
 Para rodar comandos do Django em produção (dados da demo, trocar senha, conferir migrações):
 
-1. No painel, abra o serviço do Django e a aba **Console**. Se ela não aparecer, ative o recurso "In-browser shell" em https://railway.com/account/feature-flags. Alternativa pelo terminal da sua máquina: instalar o CLI (`npm i -g @railway/cli`), depois `railway login`, `railway link` e `railway ssh`.
+1. No painel, abra o serviço do Django e a aba **Console**. Se ela não aparecer, ative o recurso "In-browser shell" em <https://railway.com/account/feature-flags>. Alternativa pelo terminal da sua máquina: instalar o CLI (`npm i -g @railway/cli`), depois `railway login`, `railway link` e `railway ssh`.
 2. O terminal do console não encontra o Python sozinho. Rode estas duas linhas toda vez que abrir o console:
 
    ```bash
@@ -75,6 +75,7 @@ Para rodar comandos do Django em produção (dados da demo, trocar senha, confer
 | Preparar o banco à mão | `python manage.py preparar_deploy` |
 | Carregar os dados da demo | `python manage.py popular_demo --senha "..."` |
 | Trocar a senha de um usuário | `python manage.py changepassword <usuario>` |
+| Apagar todos os dados (irreversível) | `python manage.py flush`; ver "Recomeçar os dados da demo" |
 
 O `check --deploy` mostra dois avisos esperados, `W005` e `W021`, sobre opções extras do HSTS. Eles não se aplicam a um endereço `*.up.railway.app`.
 
@@ -146,7 +147,26 @@ Duas formas de rodar em produção:
 
 Rode o comando no dia da demo ou na véspera: como as datas são relativas, dados carregados há semanas saem da janela de 30 dias da visão geral.
 
-Para recomeçar do zero é preciso recriar o banco no Railway. O sistema não apaga registros.
+### Recomeçar os dados da demo
+
+O `popular_demo` só roda em banco sem materiais nem entregadores. Se o banco já tiver dados de testes, dá para limpá-lo sem recriar o serviço PostgreSQL: o `flush` do Django apaga todos os registros e mantém as tabelas, então as migrações continuam aplicadas.
+
+**É irreversível.** O `flush` apaga tudo: usuários (inclusive o administrador), materiais, movimentações, entregadores, entregas, log de ações e sessões. Todo mundo é deslogado.
+
+1. **Antes de começar**, confira nas variáveis do serviço do Django se `ADMIN_USUARIO` e `ADMIN_SENHA` existem. Se a `ADMIN_SENHA` foi apagada depois do primeiro acesso, defina-a de novo: sem ela, o administrador não é recriado.
+2. No console do servidor (com o `export PATH` da seção "Console do servidor"):
+
+   ```bash
+   python manage.py flush              # pede para digitar "yes"
+   python manage.py criar_admin
+   python manage.py popular_demo --senha "a-senha-dos-usuarios"
+   ```
+
+3. Entre com o administrador (a troca de senha volta a ser exigida) e confira a Visão Geral: 3 materiais abaixo do mínimo, 5 entregas em aberto e 4 divergências.
+
+Sem as variáveis do administrador, use `python manage.py createsuperuser` no lugar do `criar_admin`. Ele pergunta usuário e senha na hora, mas não exige troca no primeiro acesso.
+
+O `flush` não altera o código, as migrações nem as variáveis do Railway. O sistema em si continua sem exclusão de registros; o `flush` é uma ferramenta de manutenção, só para o console.
 
 ## Conferência depois do deploy
 

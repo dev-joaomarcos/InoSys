@@ -21,6 +21,7 @@ Atualizado em 16/11/2026. Ao resolver um item, remova-o daqui e atualize o docum
 | Anonimização de entregadores | Avaliar estender o RF15 a entregadores (nome e contato são dados pessoais) |
 | Gráficos | Decidir entre manter HTML/CSS ou adotar biblioteca |
 | Backup diário do banco (RNF10) | Nada configurado. Depende do plano do Railway |
+| Telas de erro | Hoje só existe `403.html`. Com `DEBUG=False`, os outros erros mostram a página crua do Django: "Not Found" no 404 e "Server Error (500)" no 500, que foi o que apareceu quando as migrações não tinham rodado no primeiro deploy. Criar `404.html` e `500.html` no visual do sistema, com texto em português e um caminho de volta (início ou login). Cuidado no 500: ele é exibido quando algo já quebrou, possivelmente o próprio banco, então o template não pode consultar o banco nem depender do usuário logado. Avaliar também a mensagem de erro dentro de modais HTMX, onde hoje uma falha do servidor não mostra nada |
 
 ### Design system
 
@@ -28,6 +29,8 @@ Atualizado em 16/11/2026. Ao resolver um item, remova-o daqui e atualize o docum
 | --- | --- |
 | Tema escuro | Previsto no design system, não implementado. Exige tokens escuros, revisão das cores soltas restantes no CSS e teste das 11 telas |
 | Badge escuro | No documento é navy sólido com texto branco; no sistema, navy translúcido com texto navy. Escolher um |
+| Visual da tela de login | A moldura de 920px fica centralizada com muito espaço vazio em volta, principalmente em telas grandes. Avaliar um layout de tela cheia: painel navy ocupando um lado inteiro da janela e o formulário no outro. Manter o empilhamento abaixo de 820px e atualizar a seção "Tela de login" do design system |
+| Navegação pelo logo | Relato de uso: clicar no logo do InoSys levou à landing page, e de lá o botão "Entrar" leva de volta ao login, num vaivém. No código, o logo da sidebar aponta para `/`, que para quem está logado mostra a seleção de módulos, não a landing. Já o logo da tela de login aponta para `/sobre/` (a landing). Reproduzir para achar o caso exato: logo do login, sessão expirada (60 minutos sem uso ou navegador fechado faz `/` mostrar a landing), ou outro. Definir para onde cada logo deve levar em cada situação |
 
 ### Código e repositório
 
